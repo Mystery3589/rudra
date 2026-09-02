@@ -1,0 +1,53 @@
+# Python bytecode & cache
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+*.egg
+*.egg-info/
+eggs/
+parts/
+var/
+sdist/
+develop-eggs/
+.installed.cfg
+lib/
+lib64/
+
+# Virtual Environments
+.venv/
+venv/
+env/
+ENV/
+env.bak/
+venv.bak/
+
+# Build & distribution
+build/
+dist/
+*.spec
+
+# Testing & Coverage
+.pytest_cache/
+.coverage
+htmlcov/
+.tox/
+.nox/
+
+# Frontend dependencies (built static assets in rudra/web/static/ ARE tracked)
+node_modules/
+rudra/web/frontend/node_modules/
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+
+# Plugin repos (managed separately)
+rudra-plugins-repo/
+*rudra-plugins*
+
+# Logs & temp files
+*.log
+*.tmp
+.DS_Store
+Thumbs.db

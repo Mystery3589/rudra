@@ -1,0 +1,27 @@
+[project]
+name = "rudra"
+version = "0.1.0"
+description = "A shortcut CLI for common Linux admin tasks and lightweight project management"
+requires-python = ">=3.9"
+dependencies = [
+    "typer",
+    "rich",
+    "tomli; python_version < '3.11'",
+    "cryptography>=41.0.0",
+    "fastapi>=0.100.0",
+    "uvicorn>=0.23.0",
+    "websockets>=11.0",
+    "pydantic>=2.0.0",
+    "python-multipart>=0.0.6",
+]
+
+[project.scripts]
+rudra = "rudra.main:app"
+
+[build-system]
+requires = ["setuptools>=61.0"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools.packages.find]
+where = ["."]
+include = ["rudra", "rudra.*"]
