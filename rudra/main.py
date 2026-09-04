@@ -5,7 +5,7 @@ import shutil
 import typer
 from rich.console import Console
 
-from rudra import archive, project, recon, security, setup, system
+from rudra import archive, project, security, setup, system
 from rudra.shell import run
 
 console = Console()
@@ -24,7 +24,6 @@ app.add_typer(system.app, name="system", help="System update/upgrade/service sho
 app.add_typer(project.app, name="project", help="Project & task management.")
 app.add_typer(archive.app, name="archive", help="Extract/create/list archives.")
 app.add_typer(security.app, name="security", help="Firewall, fail2ban, AppArmor, scans, audits, DNS.")
-app.add_typer(recon.app, name="recon-tools", help="Individual recon tools: ports/dns/whois/http/tls/traceroute/ping.")
 app.add_typer(setup.app, name="setup", help="Fresh Linux setup wizard — shell, tools, editor, fonts, dev, dotfiles, security.")
 from rudra.heal import heal_app  # noqa: E402
 app.add_typer(heal_app, name="heal", help="Self-healing engine for broken commands, system locks, keyrings & syntax.")
@@ -77,8 +76,6 @@ app.command(name="unzip")(archive.extract)
 # Security alias
 app.command(name="scan")(security.scan)
 
-# Recon alias
-app.command(name="recon")(recon.recon)
 
 
 @app.command()

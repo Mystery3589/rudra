@@ -74,6 +74,13 @@ _TIMEOUT = 5  # seconds for HTTP requests
 # This ensures short-name installations (e.g. `rudra plugin install vault`)
 # always work seamlessly out of the box even without network or an empty index.
 OFFICIAL_BUILTIN_PLUGINS: dict[str, dict] = {
+    "bounty": {
+        "name": "rudra-bounty",
+        "version": "0.1.0",
+        "description": "Advanced bug bounty hunter — scope management, passive surface discovery, posture audit, finding tracker & reports",
+        "author": "Mystery3589",
+        "commands": ["hunt", "bounty"],
+    },
     "git": {
         "name": "rudra-git",
         "version": "0.1.0",
