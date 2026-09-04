@@ -39,6 +39,16 @@ from rudra.system.install_progress import run_with_progress
 from rudra.system._app import app, console
 from rudra.system.backends import with_option, choose_backends
 
+
+def _t():
+    try:
+        from rudra.theme import get_current_theme
+        return get_current_theme()
+    except Exception:
+        from rudra.theme import ThemeConfig
+        return ThemeConfig()
+
+
 _PKG_HISTORY_FILE = Path.home() / ".rudra" / "packages" / "history.json"
 
 
@@ -527,10 +537,15 @@ def managers(
 
     KIND_COLORS = {"system": "green", "aur": "magenta", "universal": "cyan", "language": "yellow"}
 
-    table = Table(title="Detected package managers", show_lines=True)
-    table.add_column("Backend", style="bold", no_wrap=True)
+    th = _t()
+    table = Table(
+        title=f"[{th.table_header}]{th.prompt_char} Detected package managers[/{th.table_header}]",
+        show_lines=True,
+        border_style=th.panel_border,
+    )
+    table.add_column("Backend", style=f"bold {th.primary}", no_wrap=True)
     table.add_column("Kind", no_wrap=True)
-    table.add_column("Notes", style="dim")
+    table.add_column("Notes", style=th.dim)
     for label in op_labels:
         table.add_column(label, justify="center", no_wrap=True)
 
@@ -541,8 +556,8 @@ def managers(
         op_cells = []
         for op in ops:
             val = getattr(b, op)
-            op_cells.append("[green]✓[/green]" if val is not None else "[dim]·[/dim]")
-        name_cell = f"[dim]{name} ?[/dim]" if getattr(b, "discovered", False) else name
+            op_cells.append(f"[{th.success}]✓[/{th.success}]" if val is not None else f"[{th.dim}]·[/{th.dim}]")
+        name_cell = f"[{th.dim}]{name} ?[/{th.dim}]" if getattr(b, "discovered", False) else name
         table.add_row(name_cell, kind_cell, b.notes, *op_cells)
         if getattr(b, "discovered", False):
             discovered_count += 1
@@ -640,17 +655,22 @@ def package_history(
         console.print("[dim]No package history recorded yet.[/dim]")
         return
 
-    table = Table(title="Rudra Package Operation History", show_lines=True)
-    table.add_column("Timestamp", style="dim", no_wrap=True)
-    table.add_column("Action", style="bold")
-    table.add_column("Backend", style="cyan")
+    th = _t()
+    table = Table(
+        title=f"[{th.table_header}]{th.prompt_char} Rudra Package Operation History[/{th.table_header}]",
+        show_lines=True,
+        border_style=th.panel_border,
+    )
+    table.add_column("Timestamp", style=th.dim, no_wrap=True)
+    table.add_column("Action", style=f"bold {th.primary}")
+    table.add_column("Backend", style=th.secondary)
     table.add_column("Packages", style="white")
 
     ACTION_COLORS = {
-        "install": "[green]install[/green]",
-        "remove": "[red]remove[/red]",
-        "upgrade": "[cyan]upgrade[/cyan]",
-        "autoremove": "[yellow]autoremove[/yellow]",
+        "install": f"[{th.success}]install[/{th.success}]",
+        "remove": f"[{th.error}]remove[/{th.error}]",
+        "upgrade": f"[{th.primary}]upgrade[/{th.primary}]",
+        "autoremove": f"[{th.warning}]autoremove[/{th.warning}]",
     }
 
     for item in data[-limit:]:

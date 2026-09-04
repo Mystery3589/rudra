@@ -435,6 +435,44 @@ async def websocket_run_command(websocket: WebSocket):
             pass
 
 
+# ── Theme API Endpoints ─────────────────────────────────────────────────────
+
+@app.get("/api/theme")
+async def get_theme_endpoint():
+    """Return currently active theme palette."""
+    from rudra.theme import get_current_theme
+    return get_current_theme().to_dict()
+
+
+@app.get("/api/theme/list")
+async def list_themes_endpoint():
+    """Return all available themes."""
+    try:
+        from rudra_theme.manager import get_available_themes
+        themes = get_available_themes()
+        return {name: t.to_dict() for name, t in themes.items()}
+    except Exception:
+        from rudra.theme import get_current_theme
+        t = get_current_theme()
+        return {t.name: t.to_dict()}
+
+
+@app.post("/api/theme/set")
+async def set_theme_endpoint(req: dict):
+    """Set active theme."""
+    name = req.get("name", "").strip().lower()
+    if not name:
+        raise HTTPException(status_code=400, detail="Theme name required")
+    try:
+        from rudra_theme.manager import set_active_theme
+        if set_active_theme(name):
+            from rudra.theme import get_current_theme
+            return {"status": "ok", "theme": get_current_theme().to_dict()}
+        raise HTTPException(status_code=404, detail=f"Theme '{name}' not found")
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
+
+
 # Mount static assets (Vite /assets & /static)
 assets_dir = STATIC_DIR / "assets"
 if assets_dir.exists():

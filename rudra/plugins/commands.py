@@ -17,6 +17,16 @@ from __future__ import annotations
 
 import importlib.util
 import json
+
+# Lazy-import theme — avoids circular imports & works even if rudra-theme not installed
+def _t():
+    try:
+        from rudra.theme import get_current_theme
+        return get_current_theme()
+    except Exception:
+        from rudra.theme import ThemeConfig
+        return ThemeConfig()
+
 import shutil
 import subprocess
 import sys
@@ -464,21 +474,22 @@ def _post_install(dest: Path, manifest: "PluginManifest", no_deps: bool) -> None
 
     # ── 4. Print success summary ──────────────────────────────────────────────
     cmds_str = ", ".join(f"[bold]rudra {c}[/bold]" for c in manifest.commands) if manifest.commands else "—"
+    th = _t()
 
     console.print()
     console.print(
         Panel(
-            f"[bold green]✓ Plugin installed successfully![/bold green]\n\n"
+            f"[bold {th.success}]✓ Plugin installed successfully![/bold {th.success}]\n\n"
             f"  [bold]Name:[/bold]      {manifest.name}\n"
             f"  [bold]Version:[/bold]   {manifest.version}\n"
             f"  [bold]Description:[/bold] {manifest.description}\n"
             f"  [bold]Author:[/bold]    {manifest.author}\n"
             f"  [bold]Commands:[/bold]  {cmds_str}\n"
             f"  [bold]Install path:[/bold] {dest}\n"
-            + (f"\n  [green]✓ Import verified — plugin is healthy.[/green]" if import_ok
-               else f"\n  [yellow]⚠ Could not verify import: {import_error[:120]}[/yellow]"),
-            title=f"[bold cyan]rudra plugin install[/bold cyan]",
-            border_style="green",
+            + (f"\n  [{th.success}]✓ Import verified — plugin is healthy.[/{th.success}]" if import_ok
+               else f"\n  [{th.warning}]⚠ Could not verify import: {import_error[:120]}[/{th.warning}]"),
+            title=f"[{th.primary}]{th.prompt_char} rudra plugin install[/{th.primary}]",
+            border_style=th.success if import_ok else th.warning,
         )
     )
 
@@ -486,8 +497,9 @@ def _post_install(dest: Path, manifest: "PluginManifest", no_deps: bool) -> None
         console.print("[dim]The plugin may still work at runtime if its dependencies are installed.[/dim]")
 
     console.print()
-    console.print("[dim]The plugin's commands are active immediately on the next rudra invocation.[/dim]")
-    console.print(f"[dim]Try: rudra {manifest.commands[0]} --help[/dim]" if manifest.commands else "")
+    console.print(f"[{th.dim}]The plugin's commands are active immediately on the next rudra invocation.[/{th.dim}]")
+    console.print(f"[{th.dim}]Try: rudra {manifest.commands[0]} --help[/{th.dim}]" if manifest.commands else "")
+
 
 
 
@@ -530,23 +542,25 @@ def list_plugins():
         console.print("  rudra plugin install <name>")
         return
 
-    table = Table(title="Installed plugins", show_lines=True)
-    table.add_column("Plugin", style="bold", no_wrap=True)
+    th = _t()
+    table = Table(title=f"[{th.table_header}]Installed plugins[/{th.table_header}]", show_lines=True, border_style=th.panel_border)
+    table.add_column("Plugin", style=f"bold {th.primary}", no_wrap=True)
     table.add_column("Version", no_wrap=True)
     table.add_column("Status", no_wrap=True)
-    table.add_column("Commands", style="dim")
+    table.add_column("Commands", style=th.dim)
     table.add_column("Description")
 
     for plugin_dir, manifest in discovered:
         if manifest.name in loaded_names:
-            status = "[green]active[/green]"
+            status = f"[{th.success}]active[/{th.success}]"
         else:
-            status = "[red]failed[/red]"
+            status = f"[{th.error}]failed[/{th.error}]"
 
-        cmds = ", ".join(manifest.commands) if manifest.commands else "[dim]—[/dim]"
+        cmds = ", ".join(manifest.commands) if manifest.commands else f"[{th.dim}]—[/{th.dim}]"
         table.add_row(manifest.name, manifest.version, status, cmds, manifest.description)
 
     console.print(table)
+
 
     failed = [m.name for _, m in discovered if m.name not in loaded_names]
     if failed:
@@ -611,10 +625,11 @@ def info(
 
     loaded_names = {p.manifest.name for p in get_loaded_plugins()}
     is_active = manifest.name in loaded_names
+    th = _t()
 
     lines = [
-        f"[bold]{manifest.name}[/bold]  v{manifest.version}",
-        f"[dim]{manifest.description}[/dim]",
+        f"[bold {th.primary}]{manifest.name}[/bold {th.primary}]  v{manifest.version}",
+        f"[{th.dim}]{manifest.description}[/{th.dim}]",
         "",
         f"Author:   {manifest.author}",
         f"License:  {manifest.license or '—'}",
@@ -623,13 +638,13 @@ def info(
         f"Path:     {dest}",
         "",
         f"Commands: {', '.join(manifest.commands) if manifest.commands else '—'}",
-        f"Status:   {'[green]active[/green]' if is_active else '[red]failed to load[/red]'}",
+        f"Status:   [{'bold ' + th.success if is_active else th.error}]{'active' if is_active else 'failed to load'}[/{'bold ' + th.success if is_active else th.error}]",
     ]
 
-    console.print(Panel("\n".join(lines), title=f"[bold cyan]Plugin: {manifest.name}[/bold cyan]", border_style="cyan"))
+    console.print(Panel("\n".join(lines), title=f"[{th.primary}]Plugin: {manifest.name}[/{th.primary}]", border_style=th.panel_border))
 
     if not is_active:
-        console.print(f"[dim]Check [cyan]rudra plugin errors[/cyan] for the failure reason.[/dim]")
+        console.print(f"[{th.dim}]Check [bold]rudra plugin errors[/bold] for the failure reason.[/{th.dim}]")
 
 
 @app.command()
@@ -793,9 +808,14 @@ def browse():
         return
 
     installed_dirs = {d.name for d in PLUGINS_DIR.iterdir()} if PLUGINS_DIR.is_dir() else set()
+    th = _t()
 
-    table = Table(title="Official rudra plugins", show_lines=True)
-    table.add_column("Name", style="bold", no_wrap=True)
+    table = Table(
+        title=f"[{th.table_header}]Official rudra plugins[/{th.table_header}]",
+        show_lines=True,
+        border_style=th.panel_border,
+    )
+    table.add_column("Name", style=f"bold {th.primary}", no_wrap=True)
     table.add_column("Version", no_wrap=True)
     table.add_column("Installed", no_wrap=True)
     table.add_column("Description")
@@ -803,12 +823,12 @@ def browse():
     for pname, meta in sorted(available.items()):
         slug = f"rudra-{pname}"
         is_installed = slug in installed_dirs
-        status = "[green]✓[/green]" if is_installed else ""
+        status = f"[{th.success}]✓[/{th.success}]" if is_installed else ""
         table.add_row(pname, meta.get("version", "?"), status, meta.get("description", ""))
 
     console.print(table)
-    console.print(f"\n[dim]Install with: rudra plugin install <name>[/dim]")
-    console.print(f"[dim]Full listing: {OFFICIAL_REPO}[/dim]")
+    console.print(f"\n[{th.dim}]Install with: rudra plugin install <name>[/{th.dim}]")
+    console.print(f"[{th.dim}]Full listing: {OFFICIAL_REPO}[/{th.dim}]")
 
 
 @app.command()
@@ -860,8 +880,13 @@ def doctor(
         return
 
     disabled = get_disabled_plugins()
-    table = Table(title="Plugin Diagnostic Health Check", show_lines=True)
-    table.add_column("Plugin", style="bold", no_wrap=True)
+    th = _t()
+    table = Table(
+        title=f"[{th.table_header}]Plugin Diagnostic Health Check[/{th.table_header}]",
+        show_lines=True,
+        border_style=th.panel_border,
+    )
+    table.add_column("Plugin", style=f"bold {th.primary}", no_wrap=True)
     table.add_column("Manifest", no_wrap=True)
     table.add_column("Import", no_wrap=True)
     table.add_column("Register Hook", no_wrap=True)
@@ -875,19 +900,23 @@ def doctor(
         is_disabled = p_name in disabled or p_name.removeprefix("rudra-") in disabled
 
         # 1. Manifest
-        manifest_ok = "[green]✓ OK[/green]"
+        manifest_ok = f"[{th.success}]✓ OK[/{th.success}]"
 
         # 2. Import
         module = _import_plugin(pdir, manifest)
-        import_ok = "[green]✓ OK[/green]" if module else "[bold red]✗ FAILED[/bold red]"
+        import_ok = f"[{th.success}]✓ OK[/{th.success}]" if module else f"[bold {th.error}]✗ FAILED[/bold {th.error}]"
 
         # 3. Register Hook
-        reg_ok = "[dim]·[/dim]"
+        reg_ok = f"[{th.dim}]·[/{th.dim}]"
         if module:
             fn = getattr(module, "register", None)
-            reg_ok = "[green]✓ OK[/green]" if (fn and callable(fn)) else "[bold red]✗ MISSING[/bold red]"
+            reg_ok = f"[{th.success}]✓ OK[/{th.success}]" if (fn and callable(fn)) else f"[bold {th.error}]✗ MISSING[/bold {th.error}]"
 
-        status = "[yellow]DISABLED[/yellow]" if is_disabled else ("[green]HEALTHY[/green]" if (module and reg_ok.startswith("[green]")) else "[red]ERROR[/red]")
+        status = (
+            f"[{th.warning}]DISABLED[/{th.warning}]" if is_disabled
+            else (f"[{th.success}]HEALTHY[/{th.success}]" if (module and reg_ok.startswith(f"[{th.success}]"))
+                  else f"[{th.error}]ERROR[/{th.error}]")
+        )
         table.add_row(p_name, manifest_ok, import_ok, reg_ok, status)
 
     console.print(table)
