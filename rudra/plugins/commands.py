@@ -81,6 +81,13 @@ OFFICIAL_BUILTIN_PLUGINS: dict[str, dict] = {
         "author": "Mystery3589",
         "commands": ["hunt", "bounty"],
     },
+    "dotfiles": {
+        "name": "rudra-dotfiles",
+        "version": "0.1.0",
+        "description": "Multi-profile dotfiles manager — switch between multiple configs for zsh, nvim, tmux with automatic live backup",
+        "author": "Mystery3589",
+        "commands": ["dotfiles", "dot"],
+    },
     "git": {
         "name": "rudra-git",
         "version": "0.1.0",
@@ -115,6 +122,13 @@ OFFICIAL_BUILTIN_PLUGINS: dict[str, dict] = {
         "description": "Secure encrypted Safe & Vault for passwords, API keys, documents, notes, photos, and videos",
         "author": "Mystery3589",
         "commands": ["vault"],
+    },
+    "share": {
+        "name": "rudra-share",
+        "version": "0.1.0",
+        "description": "Instant zero-config public tunneling & port sharing — expose local dev servers with QR codes",
+        "author": "Mystery3589",
+        "commands": ["share", "tunnel"],
     },
     "web": {
         "name": "rudra-web",
