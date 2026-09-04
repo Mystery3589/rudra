@@ -76,6 +76,11 @@ app.command(name="unzip")(archive.extract)
 # Security alias
 app.command(name="scan")(security.scan)
 
+# Firmware / BIOS reboot aliases
+app.command(name="bios", help="Reboot directly into UEFI/BIOS firmware settings.")(system.reboot_to_firmware)
+app.command(name="uefi", help="Reboot directly into UEFI/BIOS firmware settings (alias).")(system.reboot_to_firmware)
+app.command(name="firmware", help="Reboot directly into UEFI/BIOS firmware settings (alias).")(system.reboot_to_firmware)
+
 
 
 @app.command()

@@ -17,6 +17,12 @@ from rudra.system.packages import (
 )
 from rudra.system.services import service_app
 from rudra.system.optimize import optimize
+from rudra.system.firmware import reboot_to_firmware
+
+# Attach firmware commands onto system.app
+app.command(name="firmware", help="Reboot directly into UEFI/BIOS firmware settings.")(reboot_to_firmware)
+app.command(name="bios", help="Reboot directly into UEFI/BIOS firmware settings (alias).")(reboot_to_firmware)
+app.command(name="uefi", help="Reboot directly into UEFI/BIOS firmware settings (alias).")(reboot_to_firmware)
 
 __all__ = [
     "app",
@@ -34,4 +40,6 @@ __all__ = [
     "import_snapshot",
     "package_history",
     "clean_caches",
+    "reboot_to_firmware",
 ]
+
