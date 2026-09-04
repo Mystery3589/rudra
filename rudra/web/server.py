@@ -198,10 +198,13 @@ async def authenticate_sudo(payload: SudoAuthRequest, _: bool = Depends(verify_t
 
 @app.get("/api/vault/status")
 async def get_safe_status():
-    """Return vault status, initialization state, and storage metrics."""
+    """Return vault status, initialization state, drive status, and storage metrics."""
     try:
         from rudra_vault.storage import get_vault_stats
-        return get_vault_stats()
+        from rudra_vault.drive import get_drive_status
+        stats = get_vault_stats()
+        stats["drive"] = get_drive_status()
+        return stats
     except Exception as e:
         return {"initialized": False, "unlocked": False, "total_items": 0, "storage_mb": 0.0, "error": str(e)}
 
@@ -240,11 +243,51 @@ async def unlock_safe(payload: VaultAuthRequest):
 
 @app.post("/api/vault/lock")
 async def lock_safe():
-    """Lock safe immediately."""
+    """Lock safe immediately, sync and wipe daily drive."""
     try:
-        from rudra_vault.crypto import clear_session_key
+        from rudra_vault.crypto import clear_session_key, get_cached_session_key
+        from rudra_vault.drive import is_drive_mounted, unmount_drive
+        key = get_cached_session_key()
+        if is_drive_mounted():
+            unmount_drive(key=key, wipe=True)
         clear_session_key()
         return {"status": "success", "message": "Vault locked"}
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
+
+
+@app.post("/api/vault/drive/mount")
+async def mount_drive_endpoint():
+    """Mount and decrypt daily drive into ~/Vault."""
+    try:
+        from rudra_vault.crypto import get_cached_session_key
+        from rudra_vault.drive import mount_drive
+        key = get_cached_session_key()
+        if not key:
+            raise HTTPException(status_code=401, detail="Vault is locked")
+        res = mount_drive(key)
+        return res
+    except HTTPException:
+        raise
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
+
+
+@app.post("/api/vault/drive/sync")
+async def sync_drive_endpoint():
+    """Sync changes from ~/Vault back into the safe."""
+    try:
+        from rudra_vault.crypto import get_cached_session_key
+        from rudra_vault.drive import sync_drive_to_vault, is_drive_mounted
+        if not is_drive_mounted():
+            raise HTTPException(status_code=400, detail="Daily drive is not mounted")
+        key = get_cached_session_key()
+        if not key:
+            raise HTTPException(status_code=401, detail="Vault is locked")
+        res = sync_drive_to_vault(key)
+        return {"status": "ok", "sync": res}
+    except HTTPException:
+        raise
     except Exception as e:
         raise HTTPException(status_code=500, detail=str(e))
 
