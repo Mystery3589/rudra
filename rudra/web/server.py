@@ -109,6 +109,16 @@ async def serve_index():
     return FileResponse(index_path)
 
 
+@app.get("/terminal", response_class=HTMLResponse)
+async def serve_terminal():
+    """Interactive full-screen xterm.js terminal page."""
+    try:
+        from rudra.web.terminal_html import TERMINAL_PAGE_HTML
+    except ImportError:
+        from rudra_web.terminal_html import TERMINAL_PAGE_HTML
+    return HTMLResponse(TERMINAL_PAGE_HTML)
+
+
 # ── REST API Endpoints ───────────────────────────────────────────────────────
 
 @app.get("/api/status")
@@ -476,6 +486,24 @@ async def websocket_run_command(websocket: WebSocket):
             await websocket.close()
         except Exception:
             pass
+
+
+@app.websocket("/ws/terminal")
+async def websocket_terminal(websocket: WebSocket):
+    """Interactive full-shell PTY WebSocket connection."""
+    client_host = websocket.client.host if websocket.client else None
+    if not is_local_client(client_host):
+        token = websocket.query_params.get("token")
+        if not token or token != get_server_token():
+            await websocket.close(code=1008)
+            return
+
+    try:
+        from rudra.web.terminal import handle_terminal_websocket
+    except ImportError:
+        from rudra_web.terminal import handle_terminal_websocket
+
+    await handle_terminal_websocket(websocket)
 
 
 # ── Theme API Endpoints ─────────────────────────────────────────────────────

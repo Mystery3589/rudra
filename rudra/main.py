@@ -38,6 +38,9 @@ app.add_typer(oracle_app, name="oracle", help="🔮 Smart oracle — natural lan
 for _oracle_cmd in oracle_app.registered_commands:
     app.registered_commands.append(_oracle_cmd)
 
+from rudra.cheat import cheat_app  # noqa: E402
+app.add_typer(cheat_app, name="cheat", help="📚 Interactive practical cheatsheets for CLI tools and languages.")
+
 from rudra.web.server import web_cli_app  # noqa: E402
 app.add_typer(web_cli_app, name="web", help="🌐 Rudra Terminal Web UI Server.")
 
@@ -75,6 +78,10 @@ app.command(name="unzip")(archive.extract)
 
 # Security alias
 app.command(name="scan")(security.scan)
+
+# Network and Hardware benchmark top-level typers
+app.add_typer(system.net_app, name="net", help="🌐 Network tools — ports, port killer, speed test.")
+app.add_typer(system.bench_app, name="bench", help="⚡ Hardware benchmarks — SSD speed, battery health, thermals & CPU.")
 
 # Firmware / BIOS reboot aliases
 app.command(name="bios", help="Reboot directly into UEFI/BIOS firmware settings.")(system.reboot_to_firmware)
