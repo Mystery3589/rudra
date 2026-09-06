@@ -155,7 +155,18 @@ def _have(cmd: str) -> bool:
 
 def _require_git() -> None:
     if not _have("git"):
-        console.print("[bold red]git is required to install plugins but was not found on PATH.[/bold red]")
+        console.print("[bold red]git is required but was not found on PATH.[/bold red]")
+        console.print("[dim]You can install it directly with: [bold]rudra install git[/bold][/dim]")
+        try:
+            if typer.confirm("Would you like to install git now?", default=True):
+                from rudra.system.packages import install as sys_install
+                console.print("[bold cyan]==> Installing git via system package manager...[/bold cyan]")
+                sys_install(packages=["git"])
+                if _have("git"):
+                    console.print("[bold green]✓ git installed successfully![/bold green]")
+                    return
+        except Exception:
+            pass
         raise typer.Exit(1)
 
 
@@ -226,10 +237,14 @@ def _git_clone(url: str, dest: Path) -> bool:
     """Clone `url` to `dest`. Returns True on success."""
     result = subprocess.run(
         ["git", "clone", "--depth=1", url, str(dest)],
-        capture_output=True, text=True,
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        errors="replace",
     )
     if result.returncode != 0:
-        console.print(f"[bold red]git clone failed:[/bold red]\n{result.stderr.strip()}")
+        err_msg = (result.stderr or "").strip()
+        console.print(f"[bold red]git clone failed:[/bold red]\n{err_msg}")
         return False
     return True
 
@@ -244,16 +259,31 @@ def _git_sparse_clone(repo_url: str, subdirectory: str, dest: Path) -> bool:
         (["git", "sparse-checkout", "set", subdirectory], dest),
     ]
     for cmd, cwd in steps:
-        r = subprocess.run(cmd, cwd=cwd, capture_output=True, text=True)
+        r = subprocess.run(
+            cmd,
+            cwd=cwd,
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+        )
         if r.returncode != 0:
-            console.print(f"[bold red]Failed at: {' '.join(cmd)}[/bold red]\n{r.stderr.strip()}")
+            err_msg = (r.stderr or "").strip()
+            console.print(f"[bold red]Failed at: {' '.join(cmd)}[/bold red]\n{err_msg}")
             shutil.rmtree(dest, ignore_errors=True)
             return False
 
     # Try master branch first, then main branch
     pulled = False
     for branch in ["master", "main"]:
-        r = subprocess.run(["git", "pull", "--depth=1", "origin", branch], cwd=dest, capture_output=True, text=True)
+        r = subprocess.run(
+            ["git", "pull", "--depth=1", "origin", branch],
+            cwd=dest,
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+        )
         if r.returncode == 0:
             pulled = True
             break
@@ -272,21 +302,72 @@ def _git_sparse_clone(repo_url: str, subdirectory: str, dest: Path) -> bool:
     return True
 
 
+def _download_plugin_zip(slug: str, dest: Path) -> bool:
+    """Download and extract a plugin folder from the official GitHub monorepo without git."""
+    import io
+    import zipfile
+
+    for branch in ["master", "main"]:
+        url = f"https://github.com/Mystery3589/rudra-plugins/archive/refs/heads/{branch}.zip"
+        try:
+            req = urllib.request.Request(url, headers={"User-Agent": "rudra/0.1"})
+            with urllib.request.urlopen(req, timeout=20) as resp:
+                content = resp.read()
+            with zipfile.ZipFile(io.BytesIO(content)) as z:
+                matched_prefix = None
+                for name in z.namelist():
+                    parts = name.split("/")
+                    if len(parts) >= 2 and parts[1].lower() == slug.lower():
+                        matched_prefix = f"{parts[0]}/{parts[1]}/"
+                        break
+                if not matched_prefix:
+                    continue
+
+                dest.mkdir(parents=True, exist_ok=True)
+                for member in z.infolist():
+                    if member.filename.startswith(matched_prefix) and not member.is_dir():
+                        rel_path = member.filename[len(matched_prefix):]
+                        # Avoid duplicate nested dir
+                        rel_parts = [p for p in Path(rel_path).parts if p != slug]
+                        if not rel_parts:
+                            continue
+                        target_file = dest / Path(*rel_parts)
+                        target_file.parent.mkdir(parents=True, exist_ok=True)
+                        target_file.write_bytes(z.read(member.filename))
+
+                if (dest / "plugin.toml").exists():
+                    return True
+        except Exception:
+            continue
+    return False
+
+
 def _git_pull(plugin_dir: Path) -> bool:
     """Run git pull in an existing plugin directory."""
     result = subprocess.run(
         ["git", "pull"],
         cwd=plugin_dir,
-        capture_output=True, text=True,
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        errors="replace",
     )
     if result.returncode != 0:
-        console.print(f"[bold red]git pull failed:[/bold red]\n{result.stderr.strip()}")
+        err_msg = (result.stderr or "").strip()
+        console.print(f"[bold red]git pull failed:[/bold red]\n{err_msg}")
         return False
     return True
 
 
 def _is_local_path(source: str) -> bool:
-    return source.startswith("/") or source.startswith("./") or source.startswith("../")
+    if source.startswith(("/", "./", "../", ".\\", "..\\")):
+        return True
+    if len(source) >= 2 and source[1] == ":" and source[0].isalpha():
+        return True
+    try:
+        return Path(source).expanduser().is_dir()
+    except Exception:
+        return False
 
 
 def _is_git_url(source: str) -> bool:
@@ -321,7 +402,6 @@ def install(
       rudra plugin install ./my-plugin
       rudra plugin install https://github.com/you/rudra-mything --name mything
     """
-    _require_git()
     PLUGINS_DIR.mkdir(parents=True, exist_ok=True)
 
     # ── 1. Local path install ─────────────────────────────────────────────────
@@ -353,6 +433,7 @@ def install(
 
     # ── 2. Git URL install ────────────────────────────────────────────────────
     if _is_git_url(source):
+        _require_git()
         slug = name or Path(source.rstrip("/")).stem
         if not slug.startswith("rudra-"):
             slug = f"rudra-{slug}"
@@ -408,9 +489,9 @@ def install(
     for mirror in LOCAL_MIRRORS:
         if mirror.is_dir() and (mirror / "plugin.toml").exists():
             console.print(f"[bold cyan]📦 Found local mirror at {mirror}[/bold cyan]")
-            shutil.copytree(mirror, dest)
-            manifest = _read_manifest(dest)
+            manifest = _read_manifest(mirror)
             if manifest:
+                shutil.copytree(mirror, dest)
                 _post_install(dest, manifest, no_deps)
                 return
             shutil.rmtree(dest, ignore_errors=True)  # bad mirror, keep trying
@@ -431,10 +512,18 @@ def install(
             meta = available[plugin_name]
             console.print(f"  [dim]{meta.get('description', '')}[/dim]")
 
-    # ── c. Sparse checkout from official monorepo — reads plugin.toml after ──
+    # ── c. Download from official monorepo — reads plugin.toml after ──────────
     console.print(f"[bold cyan]⬇  Installing rudra-{plugin_name} from the official repo...[/bold cyan]")
-    if not _git_sparse_clone(OFFICIAL_REPO, slug, dest):
-        # Sparse clone succeeded structurally but plugin dir missing in repo
+    installed = False
+    if _have("git"):
+        installed = _git_sparse_clone(OFFICIAL_REPO, slug, dest)
+    else:
+        console.print("[yellow]git is not installed on PATH. Attempting direct zip archive download...[/yellow]")
+        installed = _download_plugin_zip(slug, dest)
+
+    if not installed:
+        if not _have("git"):
+            _require_git()
         if not dest.exists() or not (dest / "plugin.toml").exists():
             shutil.rmtree(dest, ignore_errors=True)
             console.print(f"\n[bold red]✖ Plugin 'rudra-{plugin_name}' was not found in the official repo.[/bold red]")
@@ -459,7 +548,10 @@ def _post_install(dest: Path, manifest: "PluginManifest", no_deps: bool) -> None
         console.print(f"[bold cyan]📦 Installing pip dependencies from requirements.txt...[/bold cyan]")
         result = subprocess.run(
             [sys.executable, "-m", "pip", "install", "-r", str(req_file), "--quiet"],
-            capture_output=True, text=True,
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
         )
         if result.returncode == 0:
             console.print(f"[green]✓ Dependencies installed.[/green]")

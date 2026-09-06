@@ -197,11 +197,22 @@ def capture(
     """Run silently, capture stdout+stderr. No healing — this is for internal use."""
     try:
         result = subprocess.run(
-            cmd, shell=shell, capture_output=True, text=True, timeout=timeout,
+            cmd,
+            shell=shell,
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+            timeout=timeout,
         )
     except subprocess.TimeoutExpired:
         return -1, f"(timed out after {timeout}s)"
-    return result.returncode, (result.stdout + result.stderr).strip()
+    except Exception as e:
+        return -1, f"(failed to execute: {e})"
+
+    stdout_str = result.stdout or ""
+    stderr_str = result.stderr or ""
+    return result.returncode, (stdout_str + stderr_str).strip()
 
 
 def have(cmd: str) -> bool:

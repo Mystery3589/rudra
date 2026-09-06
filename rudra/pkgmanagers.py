@@ -491,18 +491,60 @@ def _mk_yay(helper: str) -> Backend:
     )
 
 
+_WINGET_COMMON_IDS: dict[str, str] = {
+    "git": "Git.Git",
+    "curl": "cURL.cURL",
+    "wget": "JernejSimoncic.Wget",
+    "vim": "vim.vim",
+    "nvim": "Neovim.Neovim",
+    "neovim": "Neovim.Neovim",
+    "vscode": "Microsoft.VisualStudioCode",
+    "code": "Microsoft.VisualStudioCode",
+    "python": "Python.Python.3.12",
+    "python3": "Python.Python.3.12",
+    "node": "OpenJS.NodeJS",
+    "nodejs": "OpenJS.NodeJS",
+    "rust": "Rustlang.Rustup",
+    "rustup": "Rustlang.Rustup",
+    "go": "GoLang.Go",
+    "golang": "GoLang.Go",
+    "docker": "Docker.DockerDesktop",
+    "7zip": "7zip.7zip",
+    "jq": "jqlang.jq",
+    "ripgrep": "BurntSushi.ripgrep.MSVC",
+    "fd": "sharkdp.fd",
+    "bat": "sharkdp.bat",
+    "fzf": "junegunn.fzf",
+}
+
+
+def _winget_install(pkgs: list[str]) -> list[str]:
+    cmd = [
+        "winget", "install",
+        "--accept-source-agreements",
+        "--accept-package-agreements",
+    ]
+    if len(pkgs) == 1:
+        p = pkgs[0]
+        mapped = _WINGET_COMMON_IDS.get(p.lower(), p)
+        if "." in mapped:
+            return [*cmd, "-e", "--id", mapped]
+        return [*cmd, mapped]
+    return [*cmd, *pkgs]
+
+
 def _mk_winget() -> Backend:
     return Backend(
         name="winget", kind="system",
         update=["winget", "source", "update"],
-        upgrade=["winget", "upgrade", "--all", "--include-unknown"],
-        install=lambda pkgs: ["winget", "install", "-e", "--id", *pkgs],
+        upgrade=["winget", "upgrade", "--all", "--include-unknown", "--accept-source-agreements", "--accept-package-agreements"],
+        install=_winget_install,
         remove=lambda pkgs: ["winget", "uninstall", *pkgs],
-        search=lambda term: ["winget", "search", term],
+        search=lambda term: ["winget", "search", term, "--accept-source-agreements"],
         autoremove=None,
-        check_updates=["winget", "upgrade"],
+        check_updates=["winget", "upgrade", "--accept-source-agreements"],
         list_installed=["winget", "list"],
-        info=lambda pkg: ["winget", "show", pkg],
+        info=lambda pkg: ["winget", "show", pkg, "--accept-source-agreements"],
         needs_sudo=False,
         notes="Windows Package Manager",
     )
@@ -699,9 +741,13 @@ def _looks_like_pkgmgr_by_help(binary_path: str) -> bool:
     try:
         result = subprocess.run(
             [binary_path, "--help"],
-            capture_output=True, text=True, timeout=2,
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+            timeout=2,
         )
-        output = (result.stdout + result.stderr)[:2000]
+        output = ((result.stdout or "") + (result.stderr or ""))[:2000]
         return len(_VOCAB_KEYWORDS.findall(output)) >= 3
     except Exception:
         return False
